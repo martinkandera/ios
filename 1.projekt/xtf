@@ -1,0 +1,291 @@
+#!/bin/bash
+
+#Martin Kandera - xkande00 - projekt IOS-1. - 2023/24
+
+
+###DEKLARACE
+current_state="none"
+
+declare -a name
+declare -a dates
+declare -a currencies
+declare -a values
+
+declare -a log_array
+
+after_date=0
+before_date=0
+input_name=""
+declare -a input_currencies
+declare -a input_log_files  ##mozno to netreba keby hned to nacitavam do poli
+
+
+
+something_went_wrong(){
+  echo "Something went wrong! $1" >&2
+  exit 40
+
+}
+
+load_data(){
+    while IFS=';' read -r name_val date_val currency_val value_val; do
+        # Append values to respective arrays
+        name+=("$name_val")
+        dates+=("$date_val")
+        currencies+=("$currency_val")
+        values+=("$value_val")
+    done < "$1" # Assuming the file name is passed as an argument to the function
+}
+
+print_data() {
+    # Check if arrays are not empty
+    if [ ${#name[@]} -eq 0 ]; then
+        echo "Arrays are empty."
+        return
+    fi
+
+    # Loop through arrays and print data
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        echo "${name[i]}, ${dates[i]}, ${currencies[i]}, ${values[i]}"
+    done
+}
+
+load_data_2(){
+    # Check if the file exists
+    if [ ! -f "$1" ]; then
+        something_went_wrong "File '$1' does not exist."
+    fi
+
+    # Read the file line by line and store each line in the array
+    while IFS= read -r line; do
+        log_array+=("$line")
+    done < "$1"
+
+}
+print_data_2() {
+    # Loop through each element of the array and print it on a new line
+    for line in "${log_array[@]}"; do
+        echo "$line"
+    done
+}
+
+
+filter_by_name() {
+    local filter_name="$1"  # Name to filter
+
+    # Create an associative array to keep track of which lines to keep
+    declare -A keep_line
+
+    # Initialize the keep_line array with zeros
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        keep_line[$i]=0
+    done
+
+    # Iterate through each line in the log array
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        # Check if the name matches the filter
+        if [[ "${name[i]}" == "$filter_name" ]]; then
+            # If it does, mark the line to keep
+            keep_line[$i]=1
+        fi
+    done
+
+    # Create new arrays to store filtered values
+    local new_name=()
+    local new_dates=()
+    local new_currencies=()
+    local new_values=()
+
+    # Populate the new arrays with values that are marked to keep
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        if [[ ${keep_line[$i]} -eq 1 ]]; then
+            new_name+=("${name[i]}")
+            new_dates+=("${dates[i]}")
+            new_currencies+=("${currencies[i]}")
+            new_values+=("${values[i]}")
+        fi
+    done
+
+    # Update the original arrays with the filtered values
+    name=("${new_name[@]}")
+    dates=("${new_dates[@]}")
+    currencies=("${new_currencies[@]}")
+    values=("${new_values[@]}")
+}
+
+filter_by_currency() {
+    local filter_currencies=("$@")  # Array of currencies to filter
+
+    # Create an associative array to keep track of which lines to keep
+    declare -A keep_line
+
+    # Initialize the keep_line array with zeros
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        keep_line[$i]=0
+    done
+
+    # Iterate through each filter currency
+    for filter_currency in "${filter_currencies[@]}"; do
+        # Iterate through each line in the log array
+        for ((i = 0; i < ${#currencies[@]}; i++)); do
+            # Check if the currency matches the filter
+            if [[ "${currencies[i]}" == "$filter_currency" ]]; then
+                # If it does, mark the line to keep
+                keep_line[$i]=1
+            fi
+        done
+    done
+
+    # Create new arrays to store filtered values
+    local new_name=()
+    local new_dates=()
+    local new_currencies=()
+    local new_values=()
+
+    # Populate the new arrays with values that are marked to keep
+    for ((i = 0; i < ${#name[@]}; i++)); do
+        if [[ ${keep_line[$i]} -eq 1 ]]; then
+            new_name+=("${name[i]}")
+            new_dates+=("${dates[i]}")
+            new_currencies+=("${currencies[i]}")
+            new_values+=("${values[i]}")
+        fi
+    done
+
+    # Update the original arrays with the filtered values
+    name=("${new_name[@]}")
+    dates=("${new_dates[@]}")
+    currencies=("${new_currencies[@]}")
+    values=("${new_values[@]}")
+}
+
+#filter_by_after(){
+#
+#}
+
+
+
+get_help(){
+    echo "
+---FUNKCE---
+
+    -h              --vypise napovedu
+    --help          --vypise napovedu
+
+Prikazy:  (len jeden)
+    list            --vypis zaznamu uzivatele
+    list-currency   --vypis seradeneho seznamuvyskytujicich se men
+    status          --vypis realneho stavvu uctu a zoradeneho podla men(potom vymazať)
+    profit          --vypis stavu uctu zakaznika se zapocitanim fiktivnim vynosem (pak prepisat)
+
+Filtry:   (mozu sa kombinovat)
+    -a DATETIME     --záznamy PO tomto datume (bez neho) DATETIME je vo fomrate YYYY-MM-DD HH:MM:SS
+    -b DATETIME     --záznamy PRED tymto datumom (bez neho) DATETIME je vo fomrate YYYY-MM-DD HH:MM:SS
+    -c CURRENCY     --zaznamy len s odpovedajucou menou
+"
+ exit 0
+}
+get_list(){
+    echo "$input_name"
+    for log_file in "${input_log_files[@]}"; do
+            echo "$log_file"  # Output the content of each element
+            load_data "$log_file"
+        done
+    echo "list"
+}
+get_currency_list(){
+    echo "currency list"
+}
+get_status(){
+    echo "get status"
+}
+get_profit(){
+    echo "get profit"
+}
+filter_after(){
+    after_date="$1"
+    echo "after filter $1"
+}
+filter_before(){
+    before_date="$1"
+    echo "before filter $1"
+}
+filter_currency(){
+    input_currencies+="$1"
+    echo "currency filter $1"
+}
+
+
+#---handle arguments:
+if [[ "${1:-}" == "--help" ]]; then
+    get_help
+fi
+
+#---handle options
+while getopts "a:b:c:h" opt; do
+    case "${opt}" in
+    a)
+      filter_after "${OPTARG}"
+      ;;
+    b)
+      filter_before "${OPTARG}"
+      ;;
+    c)
+      filter_currency "${OPTARG}"
+      ;;
+    h)
+      get_help
+      ;;
+    *)
+      something_went_wrong "Wrong option!"
+      ;;
+    esac
+done
+
+#---continue to handle arguments
+if [ "$1" = "list" ]; then
+    current_state="list"
+    shift
+    input_name="$1"
+    shift
+    while [ "$#" -gt 0 ]; do
+        input_log_files+=("$1")  # Save the current argument to the array
+        shift  # Move to the next argument
+      done
+    get_list
+fi
+
+if [ "$1" = "list-currency" ]; then
+    current_state="currency"
+    get_currency_list
+fi
+
+if [ "$1" = "status" ]; then
+    current_state="status"
+    get_status
+fi
+
+if [ "$1" = "profit" ]; then
+    current_state="profit"
+    get_profit
+fi
+
+
+## Loop through each argument
+#while [[ $# -gt 0 ]]; do
+#    # Check if the argument does not start with '-'
+#    if [[ $1 != -* ]]; then
+#        echo "$1"
+#    fi
+#    shift # Move to the next argument
+#done
+
+
+#load_data "cryptoexchange.log"
+#print_data
+
+load_data "cryptoexchange.log"
+#filter_by_name "Trader1"
+filter_by_currency "ETH" "EUR" "BTC" "USD"
+print_data
+#echo "$current_state"
